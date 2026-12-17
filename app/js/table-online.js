@@ -1,4 +1,5 @@
 import {onlineSession,rpc,requestId} from './poker-api.js';
+import {connectionMessage,settlement} from './online-ui.js';
 import {inviteUrl, roomCode, duelUrl} from './invite.js?v=duel1';
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toLocaleString('ru-RU');
 const rid=new URLSearchParams(location.search).get('onlineRoom');
@@ -89,7 +90,7 @@ async function manage(op,player){
     if(state.room.is_private) state.invite=null;
     actionNotice=state.room.is_private?'Новая ссылка доступна в приглашении':'Игрок исключён';
     noticeUntil=Date.now()+4000;
- }catch(e){$('copyStatus').textContent=e.message;}
+ }catch(e){$('copyStatus').textContent=connectionMessage(e);}
  finally{busy=false;await poll();}
 }
 $('closeRoom').onclick=()=>manage('close');
@@ -172,6 +173,7 @@ function chipNodes(root,amount,pile=false){
 }
 function draw(previous=null){
  const s=state,me=s.players.find(p=>p.id===s.me),active=['preflop','flop','turn','river','showdown'].includes(s.street);
+ const signed=n=>(n>0?'+':'')+money(n);
  const titles={waiting:'ОЖИДАНИЕ',preflop:'ПРЕФЛОП',flop:'ФЛОП',turn:'ТЁРН',river:'РИВЕР',showdown:'ВСКРЫТИЕ',finished:'ЗАВЕРШЕНО'};
  setText(document.querySelector('.table-info'),`${s.room.name} · ${s.room.blinds} · ${s.room.is_private?'Закрытый':s.room.code}`);
  document.querySelector('.table-page').classList.toggle('showing-result',s.street==='finished');
@@ -211,18 +213,21 @@ function draw(previous=null){
  }
  setText($('status'),errorText||(Date.now()<noticeUntil?actionNotice:text));$('status').classList.add('show');
  if(s.street==='finished'){
-  const totals=new Map();for(const p of s.payouts)totals.set(p.seat,(totals.get(p.seat)||0)+p.amount);
   const key=`${s.room.hand_number}:${s.version}`;
   if(lastSettlement!==key){
    const reconnect=lastSettlement===''&&!document.querySelector('.table-page').dataset.liveHand;
    lastSettlement=key;$('handResult').replaceChildren();
    const title=document.createElement('div');title.textContent='ИТОГ РАЗДАЧИ';$('handResult').append(title);
-   for(const [seat,amount]of totals){
-    const winner=s.players.find(p=>p.seat===seat),score=s.showdown.find(p=>p.seat===seat),row=document.createElement('section');
-    const name=document.createElement('div');name.textContent=`${winner?.name||'Игрок'} · выплата +${money(amount)}`;row.append(name);
-    if(score){const hand=document.createElement('div');hand.className='winning-cards';for(const c of score.cards){const card=document.createElement('span');card.className='winning-card'+(/[♥♦]/.test(c)?' red':'');card.textContent=c;hand.append(card);}const combo=document.createElement('small');combo.textContent=score.combination;row.append(hand,combo);}
+   for(const {seat,award,refund,net} of settlement(s.payouts,s.contributions)){
+    const winner=s.players.find(p=>p.seat===seat&&p.inHand),score=s.showdown.find(p=>p.seat===seat),row=document.createElement('section');
+    const name=document.createElement('div');
+    name.textContent=(winner?.name||'Игрок')+(net===null?'':' · итог '+signed(net));
+    const detail=document.createElement('small');
+    detail.textContent=[award?'Выплата '+money(award):'',refund?'Возврат '+money(refund):''].filter(Boolean).join(' · ');
+    row.append(name,detail);
+    if(score&&award){const hand=document.createElement('div');hand.className='winning-cards';for(const c of score.cards){const card=document.createElement('span');card.className='winning-card'+(/[♥♦]/.test(c)?' red':'');card.textContent=c;hand.append(card);}const combo=document.createElement('small');combo.textContent=score.combination;row.append(hand,combo);}
     $('handResult').append(row);
-    if(!reconnect&&winner){animatePayout(seat,amount);sound(660);}
+    if(!reconnect&&winner&&award){animatePayout(seat,net===null?'Выплата '+money(award):signed(net));sound(660);}
    }
   }
   $('handResult').classList.add('show');
@@ -233,7 +238,7 @@ function animatePayout(seat,amount){
  const target=seatEl(seat),page=document.querySelector('.table-page'),r=page.getBoundingClientRect(),to=target.getBoundingClientRect(),from=$('pot').getBoundingClientRect();
  const chip=document.createElement('div');chip.className='payout-token';chip.textContent='●';chip.style.left=`${from.left+from.width/2-r.left}px`;chip.style.top=`${from.top-r.top}px`;page.append(chip);
  const animation=chip.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${to.left+to.width/2-from.left-from.width/2}px,${to.top-from.top}px)`,opacity:0}],{duration:900,easing:'ease-in-out'});
- animation.finished.then(()=>{chip.remove();const badge=document.createElement('div');badge.className='win-badge';badge.textContent='+'+money(amount);target.append(badge);setTimeout(()=>badge.remove(),2400);});
+ animation.finished.then(()=>{chip.remove();const badge=document.createElement('div');badge.className='win-badge';badge.textContent=amount;target.append(badge);setTimeout(()=>badge.remove(),2400);});
 }
 async function poll(){
  if(stopped||loading)return;loading=true;clearTimeout(pollTimer);
@@ -244,18 +249,21 @@ async function poll(){
    location.replace('rooms-online.html?notice=left');
    return;
   }
-  errorText='Связь потеряна. Восстанавливаем стол… '+e.message;setText($('status'),errorText);controls();}
+  errorText='Связь потеряна. Восстанавливаем стол…';setText($('status'),errorText);controls();}
  finally{loading=false;if(!stopped)pollTimer=setTimeout(poll,1200);}
 }
 async function act(action,amount=0){
  if(busy||!state)return;busy=true;controls();
- const pending=retryRequest||{p_room:rid,p_action:action,p_amount:amount,p_version:state.version,p_request:requestId()};
- try{await rpc('poker_action',pending);retryRequest=null;}
- catch(e){actionNotice=e.message;noticeUntil=Date.now()+5000;retryRequest=/fetch|network|timeout/i.test(e.message)?pending:null;}
+ // A lost response must not turn a later fold into a retry of an old raise.
+ const repeat=retryRequest && retryRequest.p_version===state.version &&
+    retryRequest.p_action===action && retryRequest.p_amount===amount;
+ const pending=repeat?retryRequest:{p_room:rid,p_action:action,p_amount:amount,p_version:state.version,p_request:requestId()};
+ try{await rpc('poker_action',pending);retryRequest=null;noticeUntil=0;}
+ catch(e){actionNotice=connectionMessage(e);noticeUntil=Date.now()+5000;retryRequest=/fetch|network|timeout/i.test(e.message)?pending:null;}
  finally{busy=false;await poll();}
 }
-ready.onclick=async()=>{if(busy)return;busy=true;controls();try{await rpc('poker_ready',{p_room:rid,p_ready:!state.players.find(p=>p.id===state.me)?.ready});}catch(e){errorText=e.message;alert(e.message);}finally{busy=false;await poll();}};
-leave.onclick=async()=>{if(busy)return;busy=true;controls();try{await rpc('poker_leave',{p_room:rid});location.href='rooms-online.html';}catch(e){errorText=e.message;busy=false;draw();}};
+ready.onclick=async()=>{if(busy)return;busy=true;controls();try{await rpc('poker_ready',{p_room:rid,p_ready:!state.players.find(p=>p.id===state.me)?.ready});}catch(e){errorText=connectionMessage(e);alert(errorText);}finally{busy=false;await poll();}};
+leave.onclick=async()=>{if(busy)return;busy=true;controls();try{await rpc('poker_leave',{p_room:rid});location.href='rooms-online.html';}catch(e){errorText=connectionMessage(e);busy=false;draw();}};
 $('backBtn').onclick=()=>location.href='rooms-online.html';
 $('fold').onclick=()=>act('fold');$('check').onclick=()=>act('check');$('call').onclick=()=>act('call');$('raise').onclick=()=>act('raise',Number($('betSlider').value));$('allInBtn').onclick=()=>act('all_in');
 $('betSlider').oninput=()=>controls();
@@ -268,4 +276,4 @@ const clock=setInterval(()=>{const timer=$('turnTimer');if(!state?.acting||!stat
 window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
 window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
 window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(pollTimer);clearInterval(clock);});
-try{if(!await onlineSession())location.replace('login.html');else await poll();}catch(e){setText($('status'),e.message);}
+try{if(!await onlineSession())location.replace('login.html');else await poll();}catch(e){setText($('status'),connectionMessage(e));}

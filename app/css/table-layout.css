@@ -52,7 +52,7 @@
     .table-page .chip-stack .poker-chip {margin-left:-2.2cqw}
     body .table-page .community {top:40%}
     body .table-page .pot {top:57%;padding:3px 4px;min-width:23cqw}
-    body .table-page .pot-chip-pile {left:11%;top:49%;width:18cqw;height:5cqw}
+    body .table-page .pot-chip-pile {left:26%;top:57%;width:16cqw;height:5cqw}
     .table-page .pot-chip-pile .poker-chip {margin-left:-2.7cqw}
     body .table-page .hole {top:75%}
     body .table-page .turn-timer {left:76%;top:80%}
@@ -63,7 +63,10 @@
     .table-page .seat-label span {font-size:3.1cqw}
     .table-page .hero-stack {font-size:3.55cqw}
     .table-page:not(.waiting-room) .status {top:96%;font-size:clamp(11px,3cqw,15px);max-width:94vw;padding:4px 8px}
-    .table-page.showing-result .hand-result {top:47%;max-height:22%;padding:6px;overflow:auto;width:90%}
+    .table-page.showing-result .hand-result {top:47%;max-height:22%;padding:4px;overflow:auto;width:90%;line-height:1.2}
+    .table-page.showing-result .hand-result>div:first-child {display:none}
+    .table-page.showing-result .hand-result small {font-size:3cqw}
+    .table-page.showing-result .winning-cards {margin:.8cqw 0}
     .table-page.showing-result .winning-card {height:9cqw;width:7cqw}
 }
 @media (min-width:701px), (orientation:landscape) {
@@ -75,7 +78,7 @@
     body .table-page :is(.seat-5,.seat-6) .seat-bet {left:139%}
     body .table-page .hero .seat-bet {left:-27%;top:-4cqw}
     body .table-page .turn-timer {left:62%;top:78%}
-    body .table-page .pot-chip-pile {left:32%;top:53%;height:4cqw;width:11cqw}
+    body .table-page .pot-chip-pile {left:40%;top:55%;height:4cqw;width:9cqw}
     body .table-page .pot {top:56%;min-width:9cqw;padding:.45cqw 1cqw}
     body .table-page .pot-value {font-size:2.6cqw}
     body .table-page .pot-label {font-size:1.1cqw}

@@ -155,6 +155,7 @@ async function startHand(watch=false) {
     fast=false;
     result.classList.remove('show');
     community.replaceChildren();
+    delete community.dataset.revealed;
     hole.replaceChildren();
     board=[];
     street=pot=0;
@@ -197,6 +198,10 @@ async function proceed(from) {
     // Не предлагаем пустые ставки против соперников, уже поставивших весь стек.
     const needsAction=p=>p.bet<currentBet || (ready.length>1 && p.lastBet===null);
     if(!ready.some(needsAction)) {
+        if(ready.length<2 && !community.dataset.revealed) {
+            showOpponentCards(true);
+            community.dataset.revealed='1';
+        }
         await wait(450);
         collectChips();
         await wait(560);

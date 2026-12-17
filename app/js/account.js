@@ -1,3 +1,4 @@
+import {connectionMessage} from './online-ui.js';
 import {supabase, onlineSession, rpc} from './poker-api.js';
 import {cleanName, roomCode, duelToken} from './invite.js?v=duel1';
 
@@ -8,7 +9,7 @@ function message(text) { $('accountStatus').textContent = text; }
 async function run(task) {
     if (busy) return;
     busy = true; document.querySelectorAll('button').forEach(b => b.disabled = true);
-    try { await task(); } catch (e) { message(e.message); }
+    try { await task(); } catch (e) { message(connectionMessage(e)); }
     finally { busy = false; document.querySelectorAll('button').forEach(b => b.disabled = false); }
 }
 const code = roomCode(new URLSearchParams(location.search).get('join'));
@@ -52,7 +53,7 @@ async function enter() {
             link.textContent = 'Открыть список столов';
             $('accountStatus').after(link);
         }
-        message(error.message);
+        message(connectionMessage(error));
     }
 }
 
@@ -121,4 +122,4 @@ $('accountForm').onsubmit = event => {
         }
     });
 };
-init().catch(e=>message(e.message));
+init().catch(e=>message(connectionMessage(e)));
