@@ -119,7 +119,7 @@ html,body{height:100dvh;min-height:100dvh;background:#03130e}.table-page{width:1
 </main>
 <script type="module">
 if(new URLSearchParams(location.search).get('onlineRoom')){
-    await import('./js/table-online.js?v=2');
+    await import('./js/table-online.js?v=duel1');
 }else{
     document.body.classList.add('training');
     document.querySelector('.table-page').append(document.getElementById('trainingUI').content);

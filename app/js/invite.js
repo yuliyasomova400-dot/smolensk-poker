@@ -18,3 +18,14 @@ export function cleanName(value) {
     }
     return name;
 }
+
+export function duelToken(hash) {
+    const value = new URLSearchParams(hash.replace(/^#/, '')).get('duel') || '';
+    return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value) ? value : '';
+}
+
+export function duelUrl(invite) {
+    if (!invite || duelToken('#duel=' + invite) !== invite) throw new Error('Приглашение недоступно');
+    // Keep the invitation out of HTTP request paths and referrers.
+    return new URL('login.html#duel=' + invite, publicApp).href;
+}

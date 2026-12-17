@@ -2,6 +2,10 @@ import {onlineSession,listRooms,rpc} from './poker-api.js';
 import {roomCode} from './invite.js';
 const $=id=>document.getElementById(id);
 let session,loading=false,timer,busy=false;
+if(new URLSearchParams(location.search).get('notice')==='left'){
+ $('joinNotice').textContent='Место освобождено или стол закрыт. Чтобы вернуться, выберите доступный стол.';
+ history.replaceState(null,'','rooms-online.html');
+}
 const enter=id=>location.href=`table.html?onlineRoom=${encodeURIComponent(id)}`;
 function message(text){$('message').textContent=text;}
 async function load(){
@@ -15,11 +19,11 @@ async function load(){
    for(const room of rooms){
     const card=document.createElement('article');card.className='room';
     const info=document.createElement('div'),title=document.createElement('h3'),meta=document.createElement('p'),button=document.createElement('button');
-    title.textContent=room.name;meta.className='meta';meta.textContent=`${room.code} · ${room.blinds} · ${room.poker_players.length}/6 игроков`;
+    title.textContent=room.name;meta.className='meta';meta.textContent=`${room.is_private?'Закрытый':room.code} · ${room.blinds} · ${room.poker_players.length}/${room.is_private?2:6} игроков`;
     info.append(title,meta);button.className='join';
     const mine=room.poker_players.some(p=>p.user_id===session.user.id);
     button.textContent=mine?'ВЕРНУТЬСЯ ЗА СТОЛ':room.status==='playing'?'ИДЁТ РАЗДАЧА':'СЕСТЬ ЗА СТОЛ';
-    button.disabled=!mine&&(room.status==='playing'||room.poker_players.length>=6);
+    button.disabled=!mine&&(room.status==='playing'||room.poker_players.length>=(room.is_private?2:6));
     button.onclick=()=>act(async()=>enter(await rpc('poker_join',{p_code:room.code})));
     card.append(info,button);root.append(card);
    }
@@ -28,7 +32,12 @@ async function load(){
  finally{loading=false;timer=setTimeout(load,5000);}
 }
 async function act(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){message(e.message);}finally{busy=false;$('joinBtn').disabled=false;$('createBtn').disabled=false;$('back').disabled=false;$('rooms').dataset.state='';await load();}}
-$('createForm').onsubmit=e=>{e.preventDefault();act(async()=>enter(await rpc('poker_create',{p_name:$('roomName').value.trim(),p_blinds:$('blinds').value,p_stack:Number($('stack').value)})));};
+$('privacy').onchange=()=>{
+ $('accessNote').textContent=$('privacy').value==='duel'
+   ? 'Только вы и один друг по ссылке. После создания нажмите «Пригласить друга».'
+   : 'Стол виден всем игрокам. Можно войти по коду.';
+};
+$('createForm').onsubmit=e=>{e.preventDefault();act(async()=>enter(await rpc($('privacy').value==='duel'?'poker_create_duel':'poker_create',{p_name:$('roomName').value.trim(),p_blinds:$('blinds').value,p_stack:Number($('stack').value)})));};
 $('back').onclick=()=>location.href='play.html';
 $('codeForm').onsubmit = event => {
  event.preventDefault();

@@ -11,3 +11,4 @@ test-results/
 Thumbs.db
 storage-state*.json
 *.session.json
+supabase/.temp/

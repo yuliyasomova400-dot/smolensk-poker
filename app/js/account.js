@@ -1,5 +1,5 @@
 import {supabase, onlineSession, rpc} from './poker-api.js';
-import {cleanName, roomCode} from './invite.js';
+import {cleanName, roomCode, duelToken} from './invite.js?v=duel1';
 
 const $ = id => document.getElementById(id);
 const signup = location.pathname.endsWith('/register.html');
@@ -12,19 +12,34 @@ async function run(task) {
     finally { busy = false; document.querySelectorAll('button').forEach(b => b.disabled = false); }
 }
 const code = roomCode(new URLSearchParams(location.search).get('join'));
+const token = duelToken(location.hash);
+window.addEventListener('hashchange', () => {
+    if (duelToken(location.hash) !== token) location.reload();
+});
 const lobby = 'rooms-online.html' + (code ? '?join=' + code : '');
 let session;
 
 async function enter() {
-    if (!code) {
+    if (!code && !token) {
         location.replace(lobby);
         return;
     }
     message('Подключаемся к столу…');
     try {
-        const id = await rpc('poker_join', {p_code:code});
+        const id = token
+            ? await rpc('poker_join_duel', {p_invite:token, p_alias:$('alias') ? cleanName($('alias').value) : null})
+            : await rpc('poker_join', {p_code:code});
         location.replace('table.html?onlineRoom=' + encodeURIComponent(id));
     } catch (error) {
+        if (token && error.message.includes('Имя за столом занято') && !$('alias')) {
+            const field = document.createElement('label');
+            field.textContent = 'Другое имя для этого стола';
+            const alias = document.createElement('input');
+            alias.id = 'alias';
+            alias.maxLength = 24;
+            field.append(alias);
+            $('continue').before(field);
+        }
         $('quickForm').hidden = true;
         $('otherLogin').hidden = true;
         $('continue').hidden = false;
@@ -44,9 +59,9 @@ async function enter() {
 async function init() {
     session = await onlineSession();
     message('');
-    if (!signup && code) {
+    if (!signup && (code || token)) {
         $('inviteText').hidden = false;
-        $('inviteText').textContent = 'Приглашение за стол · ' + code;
+        $('inviteText').textContent = token ? 'Закрытый стол · На двоих' : 'Приглашение за стол · ' + code;
         $('quickEnter').textContent = 'СЕСТЬ ЗА СТОЛ';
     }
     if (!session) {
@@ -81,7 +96,7 @@ if (!signup) $('quickForm').onsubmit = event => {
         message('Входим в игру…');
         const current = await onlineSession();
         if (current) { location.reload(); return; }
-        const {error} = await supabase.auth.signInAnonymously({options:{data:{nickname}}});
+        const {error} = await supabase.auth.signInAnonymously({options:{data:{nickname,test_player:true}}});
         if (error) throw error;
         await enter();
     });

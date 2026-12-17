@@ -29,3 +29,15 @@
     .waiting-room .hero {top:84%}
     .waiting-room .hero .hero-name {font-size:12px}
 }
+
+.invite-dialog [hidden] {display:none!important}
+.invite-dialog {max-height:88dvh;overflow-y:auto;overscroll-behavior:contain}
+.invite-dialog .member {display:flex;align-items:center;justify-content:space-between;gap:8px;
+    text-align:left;padding:6px;border-top:1px solid #456540;overflow-wrap:anywhere}
+.invite-dialog .member button {width:auto;font-size:13px;flex-shrink:0}
+.invite-dialog .danger-action,.invite-dialog .member button {color:#ffd4bd;border-color:#956450;background:#40251e}
+:is(.seat-label b,.hero-name,.member span):is(.present,.away)::before {
+    content:'';display:inline-block;width:.61em;height:.61em;border-radius:50%;
+    margin-right:.34em;vertical-align:.08em;background:#97a09c;
+}
+:is(.seat-label b,.hero-name,.member span).present::before {background:#6ceb95;box-shadow:0 0 .4em #69e78880}

@@ -1,5 +1,5 @@
 import {onlineSession,rpc,requestId} from './poker-api.js';
-import {inviteUrl, roomCode} from './invite.js';
+import {inviteUrl, roomCode, duelUrl} from './invite.js?v=duel1';
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toLocaleString('ru-RU');
 const rid=new URLSearchParams(location.search).get('onlineRoom');
 let state=null,pollTimer,busy=false,loading=false,stopped=false,clockOffset=0,lastTurn='',lastSettlement='',errorText='';
@@ -12,7 +12,7 @@ const leave=document.createElement('button');leave.className='leave-button';leav
 document.querySelector('.table-page').append(ready,leave);
 const inviteStyle=document.createElement('link');
 inviteStyle.rel='stylesheet';
-inviteStyle.href='css/invite.css';
+inviteStyle.href='css/invite.css?v=duel1';
 document.head.append(inviteStyle);
 const invite=document.createElement('button');
 invite.className='invitation';
@@ -24,19 +24,79 @@ dialog.setAttribute('aria-labelledby','inviteTitle');
 dialog.innerHTML=`
  <h2 id="inviteTitle">Пригласить друга</h2>
  <p id="inviteRoom"></p>
- <input id="inviteLink" type="text" aria-label="Ссылка на стол" readonly>
- <button class="primary" id="copyInvite">Скопировать ссылку</button>
- <button id="sendInvite">Поделиться…</button>
+ <div id="sharePanel">
+  <input id="inviteLink" type="text" aria-label="Ссылка на стол" readonly>
+  <button class="primary" id="copyInvite">Скопировать ссылку</button>
+  <button id="sendInvite">Поделиться…</button>
+ </div>
  <small id="copyStatus" role="status"></small>
- <small>Друг открывает ссылку и вводит имя. Когда оба сядете, нажмите «Я готов». Стол виден и другим игрокам.</small>
+ <small id="inviteHelp"></small>
+ <div id="roster"></div>
+ <small>Зелёный — в сети, серый — нет связи. Вне раздачи место освобождается через 60 секунд без связи.</small>
+ <button id="rotateInvite">Заменить ссылку</button>
+ <button id="closeRoom" class="danger-action">Удалить стол</button>
  <form method="dialog"><button>Закрыть</button></form>`;
 document.body.append(dialog);
 $('sendInvite').hidden=!navigator.share;
+const isHost=()=>state?.me===state?.room.owner_id;
+
+function refreshDialog(){
+ const {room,players,me,reserved}=state;
+ const host=isHost(),duel=room.is_private;
+ const share=!duel || (host && state.invite);
+ setText($('inviteTitle'),duel?'Закрытый стол':'Открытый стол');
+ setText($('inviteRoom'),room.name+' · '+room.blinds+(duel?' · На двоих':' · '+room.code));
+ $('sharePanel').hidden=!share;
+ $('inviteLink').value=!share?'':duel?duelUrl(state.invite):inviteUrl(room.code);
+ setText($('inviteHelp'),!duel?'Стол открыт для всех. Перед началом нажмите «Я готов».':
+    !host?'Вы приглашены в игру вдвоём. Для начала оба нажмите «Я готов».':
+    reserved?'Ссылка закреплена за гостем. Для повторного входа откройте её в том же браузере.':
+    'Отправьте ссылку только другу. Первый вошедший займёт второе место. Затем оба нажмите «Я готов».');
+ $('closeRoom').hidden=!host;
+ $('rotateInvite').hidden=!host || !duel || players.some(p=>p.id!==me);
+ const roster=$('roster');
+ const key=JSON.stringify(players.map(p=>[p.id,p.name,p.connected,p.ready]));
+ if(roster.dataset.key===key)return;
+ roster.dataset.key=key;
+ roster.replaceChildren();
+ for(const p of players){
+    const row=document.createElement('div'),name=document.createElement('span');
+    row.className='member';
+    name.className=p.connected?'present':'away';
+    name.textContent=p.name+(p.id===me?' · вы':'')+(p.id===room.owner_id?' · хозяин':'')+
+        (!p.connected?' · нет связи':p.ready?' · готов':'');
+    row.append(name);
+    if(host && p.id!==me){
+        const kick=document.createElement('button');
+        kick.textContent='Исключить';
+        kick.onclick=()=>manage('kick',p);
+        row.append(kick);
+    }
+    roster.append(row);
+ }
+}
+async function manage(op,player){
+ if(busy || !isHost())return;
+ const question=op==='close'?'Удалить стол для всех? Войти по старой ссылке будет нельзя.':
+   op==='rotate'?'Отменить прежнее приглашение и создать новую ссылку?':
+   'Исключить игрока «'+player.name+'»? Этот профиль больше не сможет войти за стол.';
+ if(!confirm(question))return;
+ busy=true;
+ try{
+    await rpc('poker_manage',{p_room:rid,p_op:op,p_player:player?.id??null});
+    if(op==='close'){stopped=true;clearTimeout(pollTimer);location.replace('rooms-online.html');return;}
+    dialog.close();
+    if(state.room.is_private) state.invite=null;
+    actionNotice=state.room.is_private?'Новая ссылка доступна в приглашении':'Игрок исключён';
+    noticeUntil=Date.now()+4000;
+ }catch(e){$('copyStatus').textContent=e.message;}
+ finally{busy=false;await poll();}
+}
+$('closeRoom').onclick=()=>manage('close');
+$('rotateInvite').onclick=()=>manage('rotate');
 invite.onclick=()=>{
- const room=state.room;
- $('inviteRoom').textContent=room.name+' · '+room.blinds+' · '+room.code;
- $('inviteLink').value=inviteUrl(room.code);
  $('copyStatus').textContent='';
+ refreshDialog();
  dialog.showModal();
 };
 $('inviteLink').onclick=()=> $('inviteLink').select();
@@ -52,7 +112,7 @@ $('copyInvite').onclick=async()=>{
 };
 $('sendInvite').onclick=async()=>{
  try {
-  await navigator.share({title:'Смоленский покер',text:'Присоединяйся за стол · '+state.room.code,url:$('inviteLink').value});
+  await navigator.share({title:'Смоленский покер',text:state.room.is_private?'Сыграем вдвоём?':'Присоединяйся за стол · '+state.room.code,url:$('inviteLink').value});
  } catch(e) {
   if(e.name!=='AbortError') $('copyStatus').textContent='Скопируйте ссылку и отправьте её в мессенджере.';
  }
@@ -90,7 +150,13 @@ function controls(){
  ready.hidden=!waiting;ready.disabled=busy||!me||me.chips===0||!!errorText;ready.textContent=me?.ready?'ГОТОВ ✓ · ОТМЕНИТЬ':'Я ГОТОВ';
  leave.hidden=!waiting;leave.disabled=busy;
  invite.hidden=!waiting || !roomCode(state?.room?.code);
- if(!invite.hidden) setText(invite,'Пригласить друга · '+state.room.code);
+ if(!invite.hidden) {
+  const title=state.room.is_private
+   ? (isHost() ? (state.reserved?'Управление столом':'Пригласить друга') : 'Участники стола')
+   : 'Пригласить друга · '+state.room.code;
+  setText(invite,title);
+  if(dialog.open)refreshDialog();
+ }
  if(!waiting && dialog.open) dialog.close();
 }
 function chipNodes(root,amount,pile=false){
@@ -104,7 +170,7 @@ function chipNodes(root,amount,pile=false){
 function draw(previous=null){
  const s=state,me=s.players.find(p=>p.id===s.me),active=['preflop','flop','turn','river','showdown'].includes(s.street);
  const titles={waiting:'ОЖИДАНИЕ',preflop:'ПРЕФЛОП',flop:'ФЛОП',turn:'ТЁРН',river:'РИВЕР',showdown:'ВСКРЫТИЕ',finished:'ЗАВЕРШЕНО'};
- setText(document.querySelector('.table-info'),`${s.room.name} · ${s.room.blinds} · ${s.room.code}`);
+ setText(document.querySelector('.table-info'),`${s.room.name} · ${s.room.blinds} · ${s.room.is_private?'Закрытый':s.room.code}`);
  document.querySelector('.table-page').classList.toggle('showing-result',s.street==='finished');
  setText($('stage'),titles[s.street]||s.street);setText($('pot'),money(s.pot));setText($('stack'),money(me?.chips));
  for(let i=1;i<=6;i++){const el=i===4?document.querySelector('.hero'):document.querySelector(`.seat-${i}`);el.style.display=s.players.some(p=>displaySeat(p.seat)===i)?'block':'none';}
@@ -112,7 +178,9 @@ function draw(previous=null){
   const el=seatEl(p.seat),hero=displaySeat(p.seat)===4;
   const nameLabel=hero?$('heroName'):el.querySelector('.seat-label b');
   setText(nameLabel,p.name);
-  nameLabel.title=p.name;
+  nameLabel.title=p.name+(p.connected?' · в сети':' · нет связи');
+  nameLabel.classList.toggle('present',!!p.connected);
+  nameLabel.classList.toggle('away',!p.connected);
   setText(hero?$('heroStack'):el.querySelector('.seat-label span'),money(p.chips));
   const img=el.querySelector('img'),src=/^images\/avatars\/[\w-]+\.png$/.test(p.avatar)?p.avatar:'images/avatars/10-river-cathedral.png';
   if(img.getAttribute('src')!==src)img.src=src;
@@ -134,7 +202,7 @@ function draw(previous=null){
  `${s.players.filter(p=>p.ready).length}/${s.players.filter(p=>p.chips>0).length} готовы · ${me?.chips===0?'Стек закончился — выберите новый стол':'Нажмите «Я готов»'}`;
  if(!active) {
   const away=s.players.filter(p=>p.chips>0 && p.connected===false);
-  if(s.players.length<2) text='Ждём второго игрока';
+  if(s.players.length<2) text=s.room.is_private?'Закрытый стол · ждём второго игрока':'Ждём второго игрока';
   else if(away.length) text='Не в сети · '+away.map(p=>p.name).join(', ');
   else if(me?.ready) text='Вы готовы · ждём остальных';
  }
@@ -167,7 +235,13 @@ function animatePayout(seat,amount){
 async function poll(){
  if(stopped||loading)return;loading=true;clearTimeout(pollTimer);
  try{const next=await rpc('poker_snapshot',{p_room:rid});clockOffset=Date.parse(next.serverNow)-Date.now();const previous=state;state=next;errorText='';draw(previous);}
- catch(e){errorText='Связь потеряна. Восстанавливаем стол… '+e.message;setText($('status'),errorText);controls();}
+ catch(e){
+  if(/Место освобождено|Вы не за столом/.test(e.message)){
+   stopped=true;
+   location.replace('rooms-online.html?notice=left');
+   return;
+  }
+  errorText='Связь потеряна. Восстанавливаем стол… '+e.message;setText($('status'),errorText);controls();}
  finally{loading=false;if(!stopped)pollTimer=setTimeout(poll,1200);}
 }
 async function act(action,amount=0){
