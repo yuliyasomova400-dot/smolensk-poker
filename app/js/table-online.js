@@ -95,18 +95,24 @@ function controls(){
 }
 function chipNodes(root,amount,pile=false){
  if(root.dataset.amount===String(amount))return;root.dataset.amount=String(amount);root.replaceChildren();
- let left=amount,index=0;for(const value of [1000,500,100,50,25,1]){while(left>=value){left-=value;const chip=document.createElement('span');chip.className=`poker-chip chip-${value}`;chip.textContent=String(value);if(pile){chip.style.left=`${(index%5)*12}px`;chip.style.top=`${Math.floor(index/5)*-1.2}px`;chip.style.transform=`rotate(${index%2?9:-6}deg)`;}root.append(chip);index++;}}
+ // The caption is authoritative. Limit decorative stacks, including odd chips after a split.
+ let left=amount,index=0;
+ const limit=pile?6:3;
+ for(const value of [1000,500,100,50,25,1]){while(left>=value && index<limit){left-=value;const chip=document.createElement('span');chip.className=`poker-chip chip-${value}`;chip.textContent=String(value);if(pile){chip.style.left=`${(index%5)*12}px`;chip.style.top=`${Math.floor(index/5)*-1.2}px`;chip.style.transform=`rotate(${index%2?9:-6}deg)`;}root.append(chip);index++;}}
  root.setAttribute('aria-label',`${money(amount)} фишек`);
 }
 function draw(previous=null){
  const s=state,me=s.players.find(p=>p.id===s.me),active=['preflop','flop','turn','river','showdown'].includes(s.street);
  const titles={waiting:'ОЖИДАНИЕ',preflop:'ПРЕФЛОП',flop:'ФЛОП',turn:'ТЁРН',river:'РИВЕР',showdown:'ВСКРЫТИЕ',finished:'ЗАВЕРШЕНО'};
  setText(document.querySelector('.table-info'),`${s.room.name} · ${s.room.blinds} · ${s.room.code}`);
+ document.querySelector('.table-page').classList.toggle('showing-result',s.street==='finished');
  setText($('stage'),titles[s.street]||s.street);setText($('pot'),money(s.pot));setText($('stack'),money(me?.chips));
  for(let i=1;i<=6;i++){const el=i===4?document.querySelector('.hero'):document.querySelector(`.seat-${i}`);el.style.display=s.players.some(p=>displaySeat(p.seat)===i)?'block':'none';}
  for(const p of s.players){
   const el=seatEl(p.seat),hero=displaySeat(p.seat)===4;
-  setText(hero?$('heroName'):el.querySelector('.seat-label b'),p.name);
+  const nameLabel=hero?$('heroName'):el.querySelector('.seat-label b');
+  setText(nameLabel,p.name);
+  nameLabel.title=p.name;
   setText(hero?$('heroStack'):el.querySelector('.seat-label span'),money(p.chips));
   const img=el.querySelector('img'),src=/^images\/avatars\/[\w-]+\.png$/.test(p.avatar)?p.avatar:'images/avatars/10-river-cathedral.png';
   if(img.getAttribute('src')!==src)img.src=src;
@@ -181,7 +187,8 @@ $('settingsToggle').onclick=()=>$('gameSettings').classList.toggle('show');
 $('volumeSlider').oninput=e=>localStorage.setItem('smolenskVolume',Number(e.target.value)/100);
 $('speedSlider').oninput=e=>localStorage.setItem('smolenskMotionSpeed',Number(e.target.value)/100);
 $('soundToggle').onclick=()=>{const off=localStorage.getItem('smolenskSound')!=='off';localStorage.setItem('smolenskSound',off?'off':'on');$('soundToggle').textContent=off?'🔇':'🔊';};
-const clock=setInterval(()=>{const timer=$('turnTimer');if(!state?.acting||!state.deadline){timer.style.display='none';return;}const left=Math.max(0,Math.ceil((Date.parse(state.deadline)-Date.now()-clockOffset)/1000));timer.style.display='grid';setText(timer,String(left));timer.classList.toggle('danger',left<=3);},200);
+const clock=setInterval(()=>{const timer=$('turnTimer');if(!state?.acting||!state.deadline||!['preflop','flop','turn','river'].includes(state.street)){timer.style.display='none';return;}const left=Math.max(0,Math.ceil((Date.parse(state.deadline)-Date.now()-clockOffset)/1000));timer.style.display='grid';setText(timer,String(left));timer.classList.toggle('danger',left<=3);},200);
+window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
 window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
 window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(pollTimer);clearInterval(clock);});
 try{if(!await onlineSession())location.replace('login.html');else await poll();}catch(e){setText($('status'),e.message);}

@@ -49,3 +49,4 @@ try {
  }
 } catch(e){message(e.message);}
 window.addEventListener('pagehide',()=>clearTimeout(timer));
+window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});

@@ -1,0 +1,119 @@
+.training [hidden], .training .bet-control:not(.show) { display:none !important }
+.training button { cursor:pointer; touch-action:manipulation }
+.training button:disabled { opacity:.38; cursor:default }
+.training button:focus-visible { outline:2px solid #ffe3a2 }
+.training .pot-chip-pile::after { display:none }
+.training .pot-chip-pile { pointer-events:none }
+.training .seat.victor .seat-label, .training .hero.victor, .training .best {
+    box-shadow:0 0 14px #f4c754; border-color:#ffe396;
+}
+.training .seat[data-move]::after {
+    content:attr(data-move); position:absolute; left:50%; transform:translateX(-50%);
+    white-space:nowrap; padding:2px 6px; border-radius:5px; background:#0a201b;
+    color:#f8da93; font-size:clamp(10px,1cqw,14px); z-index:20;
+}
+.training .folded[data-move]::after { color:#f8a698 }
+.training.four [data-suit="♦"] {color:#1854ae}
+.training.four [data-suit="♣"] {color:#067846}
+.training .quick-bets button[aria-pressed=true] { color:#14261d; background:#e6c982 }
+.training .actions { display:flex }
+.training .action { flex:1; font-weight:bold; padding:0 4px }
+.training .fold { background:linear-gradient(#603832,#422822) }
+.training .raise { background:linear-gradient(#ecd59d,#b99a61);color:#18261e }
+.training .turn-timer.show {
+    background:radial-gradient(circle,#06241b 57%,transparent 60%),
+               conic-gradient(#e7c786 var(--time),#344b40 0);
+    border:0;
+}
+.training .turn-timer.danger { color:#ffa697; box-shadow:0 0 9px #f44 }
+.training .game-settings { z-index:60; min-width:260px; padding:12px }
+.training .game-settings label { font-size:13px; grid-template-columns:100px 1fr; min-height:26px }
+.training .game-settings input[type=checkbox] { height:18px; justify-self:end; width:20px }
+.training .game-settings small { color:#d5c9a8 }
+.training .session-bar {position:absolute;bottom:1%;right:2%;z-index:25}
+.training .session-bar button,.training dialog button,.training dialog a,.training .new-hand {
+    background:#123528;color:#edd496;border:1px solid #ac9257;
+    border-radius:10px;font-size:14px;padding:8px 12px;min-height:44px;
+}
+.training .hand-result {
+    top:auto;bottom:2%;left:50%;transform:translateX(-50%);
+    width:min(440px,54%);max-height:24%;overflow:auto;background:#051e17f5;
+    padding:8px;font-size:15px;line-height:1.35;
+}
+.training .hand-result.show {animation:none}
+.training .hand-result strong { display:block;color:#ffdd91 }
+.training .best-five { display:flex;justify-content:center;gap:4px;margin:5px 0 }
+.training .best-five .card {width:34px;height:40px;font-size:15px;border-radius:4px;animation:none}
+.training dialog {
+    width:min(92vw,400px);max-height:80dvh;padding:20px;border:1px solid #c9ab63;
+    background:#09241e;color:#f4e3ba;border-radius:18px;font:15px/1.6 Arial,sans-serif;
+}
+.training dialog::backdrop {background:#020a08bd}
+.training dialog a,.training dialog button { display:block;width:100%;margin-top:10px;text-align:center;text-decoration:none }
+.training dialog h2 { font:24px Georgia }
+.training summary { cursor:pointer;color:#f4d284;padding:10px 0;border-top:1px solid #526343 }
+.training #hands div { font-size:14px;color:#c6d6c9 }
+@media (min-width:701px), (orientation:landscape) {
+    .training .bet-control.show {bottom:8%;width:36%;left:5%;transform:none;padding:4px;gap:4px}
+    .training .stack-box {display:none}
+    .training .session-bar {right:19%;bottom:2%}
+    .training .seat-1 .mini-hole {left:125%;top:32%}
+    .training .quick-bets button {font-size:1.1cqw;padding:.5cqw}
+    .training .bet-control label,.training .allin-btn {font-size:1cqw;min-width:0}
+    .training .bet-control input {min-width:0;width:38%}
+    .training .hand-result {left:24%;width:38%;max-height:18%}
+    .training .hand-result.show ~ .session-bar {right:21%}
+    .training .hero {top:77%}
+    .training .turn-timer {left:60%;top:77%}
+    .training .hand-result {left:23%;width:36%}
+    .training .actions {width:36%;bottom:1%;left:5%;transform:none}
+    .training .action {min-width:0;height:4cqw;font-size:1.14cqw}
+    .training .status {top:61%;bottom:auto;left:34%;min-width:0}
+    .training .new-hand {top:auto;bottom:2%;left:51%}
+}
+@media (max-width:700px) and (orientation:portrait) {
+    body.training {
+        --bottom:max(7px,env(safe-area-inset-bottom));
+        --panel:calc(158px + var(--bottom));
+        background:#031610;overflow:auto;
+    }
+    .training .table-page {height:calc(100dvh - var(--panel));min-height:395px}
+    .training .actions {bottom:var(--bottom);gap:6px}
+    .training .action {font-size:clamp(11px,3.2vw,15px);border-radius:12px}
+    .training .raise {flex:1.28}
+    .training .bet-control.show {bottom:calc(54px + var(--bottom));padding:4px 6px;gap:3px;grid-template-columns:85px 1fr 68px}
+    .training .allin-btn,.training .quick-bets button {min-height:39px;font-size:13px}
+    .training .quick-bets {gap:5px}
+    .training .community {top:40%;gap:.9cqw}
+    .training .community .card {width:11.4cqw;height:14.5cqw;font-size:4.7cqw}
+    .training .hole {top:75%}
+    .training .hole .card {width:14cqw;height:18cqw;font-size:5.7cqw}
+    .training .seat-label b {font-size:2.5cqw}
+    .training .seat-2,.training .seat-6 {top:28%}
+    .training .seat-2 .seat-bet,.training .seat-6 .seat-bet {top:12cqw}
+    .training .seat-2 .seat-bet {left:-19%}
+    .training .seat-6 .seat-bet {left:119%}
+    .training .seat-1 .mini-hole {left:80%}
+    .training .seat-1 .seat-bet {transform:translateX(-20%)}
+    .training .seat-2 .chip-stack,.training .seat-6 .chip-stack {max-width:14cqw;overflow:hidden}
+    .training .seat-1 .dealer-button {right:auto;left:-5%}
+    .training .seat-3 .seat-bet {left:-10%}
+    .training .seat-5 .seat-bet {left:110%}
+    .training .seat-label span {font-size:3.1cqw}
+    .training .seat .mini-hole {top:-2cqw;left:77%}
+    .training .seat-1 .mini-hole {top:1cqw}
+    .training .seat-bet {font-size:3cqw}
+    .training .seat-1 .seat-bet {top:15cqw;left:118%}
+    .training .pot-chip-pile {top:51%;left:17%}
+    .training .pot {top:57%;padding:4px 10px}
+    .training .status {top:96.5%;font-size:clamp(11px,3.1cqw,15px);padding:4px 8px;white-space:nowrap}
+    .training .session-bar {position:fixed;bottom:calc(65px + var(--bottom));right:6vw}
+    .training #reserve {position:fixed;bottom:calc(var(--panel) + 10px);right:2vw;min-height:36px;font-size:12px;padding:5px 9px}
+    .training .hand-result {position:fixed;bottom:calc(61px + var(--bottom));width:95vw;max-height:100px;font-size:14px}
+    .training .best-five .card {width:31px;height:34px}
+    .training .new-hand {bottom:var(--bottom);left:3vw;transform:none;width:60vw}
+    .training .session-bar:has(#review:not([hidden])) {bottom:var(--bottom);right:3vw}
+    .training .game-settings {left:5vw;right:auto;top:56px;width:90vw}
+    .training .sound-toggle,.training .settings-toggle {top:max(10px,env(safe-area-inset-top))}
+    .training .seat-3 .seat-bet,.training .seat-5 .seat-bet {top:10cqw}
+}
