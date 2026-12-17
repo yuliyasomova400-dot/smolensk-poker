@@ -1,4 +1,5 @@
 import {onlineSession,rpc,requestId} from './poker-api.js';
+import {inviteUrl, roomCode} from './invite.js';
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toLocaleString('ru-RU');
 const rid=new URLSearchParams(location.search).get('onlineRoom');
 let state=null,pollTimer,busy=false,loading=false,stopped=false,clockOffset=0,lastTurn='',lastSettlement='',errorText='';
@@ -9,6 +10,53 @@ function sound(frequency){if(!audio||localStorage.getItem('smolenskSound')==='of
 const ready=document.createElement('button');ready.className='ready-button';ready.textContent='Я ГОТОВ';ready.hidden=true;ready.disabled=true;
 const leave=document.createElement('button');leave.className='leave-button';leave.textContent='ВЫЙТИ ИЗ КОМНАТЫ';leave.hidden=true;
 document.querySelector('.table-page').append(ready,leave);
+const inviteStyle=document.createElement('link');
+inviteStyle.rel='stylesheet';
+inviteStyle.href='css/invite.css';
+document.head.append(inviteStyle);
+const invite=document.createElement('button');
+invite.className='invitation';
+invite.hidden=true;
+ready.before(invite);
+const dialog=document.createElement('dialog');
+dialog.className='invite-dialog';
+dialog.setAttribute('aria-labelledby','inviteTitle');
+dialog.innerHTML=`
+ <h2 id="inviteTitle">Пригласить друга</h2>
+ <p id="inviteRoom"></p>
+ <input id="inviteLink" type="text" aria-label="Ссылка на стол" readonly>
+ <button class="primary" id="copyInvite">Скопировать ссылку</button>
+ <button id="sendInvite">Поделиться…</button>
+ <small id="copyStatus" role="status"></small>
+ <small>Друг открывает ссылку и вводит имя. Когда оба сядете, нажмите «Я готов». Стол виден и другим игрокам.</small>
+ <form method="dialog"><button>Закрыть</button></form>`;
+document.body.append(dialog);
+$('sendInvite').hidden=!navigator.share;
+invite.onclick=()=>{
+ const room=state.room;
+ $('inviteRoom').textContent=room.name+' · '+room.blinds+' · '+room.code;
+ $('inviteLink').value=inviteUrl(room.code);
+ $('copyStatus').textContent='';
+ dialog.showModal();
+};
+$('inviteLink').onclick=()=> $('inviteLink').select();
+$('copyInvite').onclick=async()=>{
+ try {
+  await navigator.clipboard.writeText($('inviteLink').value);
+  $('copyStatus').textContent='Ссылка скопирована';
+ } catch {
+  $('inviteLink').focus();
+  $('inviteLink').select();
+  $('copyStatus').textContent='Скопируйте выделенную ссылку вручную.';
+ }
+};
+$('sendInvite').onclick=async()=>{
+ try {
+  await navigator.share({title:'Смоленский покер',text:'Присоединяйся за стол · '+state.room.code,url:$('inviteLink').value});
+ } catch(e) {
+  if(e.name!=='AbortError') $('copyStatus').textContent='Скопируйте ссылку и отправьте её в мессенджере.';
+ }
+};
 $('newHand').style.display='none';
 document.querySelectorAll('.seat,.hero').forEach(el=>el.style.display='none');
 $('hole').replaceChildren();$('community').replaceChildren();$('pot').textContent='0';
@@ -41,6 +89,9 @@ function controls(){
  document.querySelector('.table-page').classList.toggle('waiting-room',!!waiting);
  ready.hidden=!waiting;ready.disabled=busy||!me||me.chips===0||!!errorText;ready.textContent=me?.ready?'ГОТОВ ✓ · ОТМЕНИТЬ':'Я ГОТОВ';
  leave.hidden=!waiting;leave.disabled=busy;
+ invite.hidden=!waiting || !roomCode(state?.room?.code);
+ if(!invite.hidden) setText(invite,'Пригласить друга · '+state.room.code);
+ if(!waiting && dialog.open) dialog.close();
 }
 function chipNodes(root,amount,pile=false){
  if(root.dataset.amount===String(amount))return;root.dataset.amount=String(amount);root.replaceChildren();
@@ -75,7 +126,12 @@ function draw(previous=null){
  const actor=s.players.find(p=>p.seat===s.acting);
  let text=active?(s.street==='showdown'?'Вскрытие — определяем победителя…':actor?`${actor.id===s.me?'Ваш ход':`Ходит ${actor.name}`} · 10 секунд`:'Открываем следующую улицу…'):
  `${s.players.filter(p=>p.ready).length}/${s.players.filter(p=>p.chips>0).length} готовы · ${me?.chips===0?'Стек закончился — выберите новый стол':'Нажмите «Я готов»'}`;
- if(s.players.length<2)text='Ждём второго игрока. Отправьте ему код комнаты: '+s.room.code;
+ if(!active) {
+  const away=s.players.filter(p=>p.chips>0 && p.connected===false);
+  if(s.players.length<2) text='Ждём второго игрока';
+  else if(away.length) text='Не в сети · '+away.map(p=>p.name).join(', ');
+  else if(me?.ready) text='Вы готовы · ждём остальных';
+ }
  setText($('status'),errorText||(Date.now()<noticeUntil?actionNotice:text));$('status').classList.add('show');
  if(s.street==='finished'){
   const totals=new Map();for(const p of s.payouts)totals.set(p.seat,(totals.get(p.seat)||0)+p.amount);

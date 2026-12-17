@@ -1,4 +1,5 @@
 import {onlineSession,listRooms,rpc} from './poker-api.js';
+import {roomCode} from './invite.js';
 const $=id=>document.getElementById(id);
 let session,loading=false,timer,busy=false;
 const enter=id=>location.href=`table.html?onlineRoom=${encodeURIComponent(id)}`;
@@ -26,8 +27,25 @@ async function load(){
  }catch(e){$('connection').textContent='● НЕТ СВЯЗИ — ПОВТОРЯЕМ';message(e.message);}
  finally{loading=false;timer=setTimeout(load,5000);}
 }
-async function act(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){message(e.message);}finally{busy=false;$('createBtn').disabled=false;$('back').disabled=false;$('rooms').dataset.state='';await load();}}
+async function act(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){message(e.message);}finally{busy=false;$('joinBtn').disabled=false;$('createBtn').disabled=false;$('back').disabled=false;$('rooms').dataset.state='';await load();}}
 $('createForm').onsubmit=e=>{e.preventDefault();act(async()=>enter(await rpc('poker_create',{p_name:$('roomName').value.trim(),p_blinds:$('blinds').value,p_stack:Number($('stack').value)})));};
 $('back').onclick=()=>location.href='play.html';
-try{session=await onlineSession();if(!session)location.replace('login.html');else await load();}catch(e){message(e.message);}
+$('codeForm').onsubmit = event => {
+ event.preventDefault();
+ const code = roomCode($('joinCode').value);
+ if (!code) { $('joinNotice').textContent='Код состоит из восьми символов 0–9 и A–F.'; return; }
+ act(async()=>{
+  $('joinNotice').textContent='Подключаемся…';
+  try { enter(await rpc('poker_join',{p_code:code})); }
+  catch(e) { $('joinNotice').textContent=e.message; }
+ });
+};
+try {
+ session=await onlineSession();
+ if(!session) location.replace('login.html');
+ else {
+  $('profile').textContent='Игрок · '+(session.user.user_metadata?.nickname || 'Профиль');
+  await load();
+ }
+} catch(e){message(e.message);}
 window.addEventListener('pagehide',()=>clearTimeout(timer));

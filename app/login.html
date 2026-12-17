@@ -1,1 +1,51 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Вход — Смоленский покер</title><link rel="stylesheet" href="css/account.css"></head><body><main><a href="play.html">← Выбор игры</a><h1>Игра с друзьями</h1><button id="continue" hidden></button><form id="accountForm"><label>Email или телефон<input id="email" type="text" required autocomplete="username"></label><label>Пароль<input id="password" type="password" required minlength="6" autocomplete="current-password"></label><button>ВОЙТИ</button></form><p id="accountStatus" role="status" aria-live="polite"></p><div class="guests"><button data-guest="Михалыч">ТЕСТОВЫЙ ВХОД: МИХАЛЫЧ</button><button data-guest="Сергей">ТЕСТОВЫЙ ВХОД: СЕРГЕЙ</button></div><p class="note">Гостевой вход сохраняется в этом браузере. Не очищайте данные сайта. Для двух игроков нужны два устройства или два разных браузера.</p><div class="links"><a href="register.html">Создать постоянный аккаунт</a><a href="table.html?mode=training">Тренировка без входа →</a></div></main><script type="module" src="js/account.js"></script></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Вход — Смоленский покер</title>
+    <link rel="stylesheet" href="css/account.css">
+    <style>
+        .suit {text-align:center;color:#e3c682;font:48px Georgia;margin-top:12px}
+        h1 {margin:4px 0 18px;font-size:28px}
+        #quickForm button,#continue {background:linear-gradient(#efd59b,#b39455);color:#14261e;font-weight:bold}
+        #inviteText {text-align:center;letter-spacing:1px;color:#edcf8e}
+        summary {cursor:pointer;color:#ecd390;padding:14px 0}
+        details {border-top:1px solid #617052}
+        #accountStatus:empty {display:none}
+        #accountStatus {color:#ffd69e}
+        input {font-size:16px}
+    </style>
+</head>
+<body>
+<main>
+    <a href="play.html">← Выбор игры</a>
+    <div class="suit" aria-hidden="true">♠</div>
+    <h1>Смоленский покер</h1>
+    <p id="inviteText" hidden></p>
+    <button id="continue" hidden></button>
+    <form id="quickForm" hidden>
+        <label>Ваше имя
+            <input id="guestName" autocomplete="nickname" placeholder="Например, Михаил" maxlength="24" required enterkeyhint="go">
+        </label>
+        <button id="quickEnter">ВОЙТИ В ИГРУ</button>
+        <p class="note">Без почты и пароля. Имя увидят игроки. Гостевой профиль сохранится только в этом браузере.</p>
+    </form>
+    <p id="accountStatus" role="status" aria-live="polite">Проверяем профиль…</p>
+    <details id="otherLogin">
+        <summary>Уже есть аккаунт с паролем?</summary>
+        <form id="accountForm">
+            <label>Email или телефон<input id="email" type="text" required autocomplete="username"></label>
+            <label>Пароль<input id="password" type="password" required minlength="6" autocomplete="current-password"></label>
+            <button>ВОЙТИ</button>
+        </form>
+        <a href="register.html">Создать постоянный аккаунт</a>
+    </details>
+    <p class="note" id="guestWarning" hidden>После выхода гостевой профиль без привязанной почты восстановить нельзя.</p>
+    <div class="links">
+        <a id="bindEmail" hidden href="register.html">Привязать почту</a>
+        <a href="table.html?mode=training">Тренировка без входа →</a>
+    </div>
+</main>
+<script type="module" src="js/account.js?v=invite1"></script>
+</body></html>

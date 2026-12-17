@@ -1,0 +1,31 @@
+.invitation, .invite-dialog button, .invite-dialog input {
+    border:1px solid #bc9e60;border-radius:12px;background:#0a3024;color:#f6dfa6;
+    padding:10px 12px;font:15px Arial,sans-serif;min-height:44px;
+}
+.invitation {position:absolute;left:50%;top:30%;transform:translateX(-50%);z-index:41;cursor:pointer}
+.invitation[hidden],.invite-dialog button[hidden] {display:none}
+.invite-dialog {
+    box-sizing:border-box;width:min(92vw,390px);border:1px solid #bca164;border-radius:20px;
+    color:#f1e4c6;background:#08271e;padding:22px;text-align:center;font:15px/1.5 Arial,sans-serif;
+}
+.invite-dialog::backdrop {background:#010a08c9}
+.invite-dialog h2 {margin:0;color:#eacf8a;font:25px Georgia,serif}
+.invite-dialog p {overflow-wrap:anywhere;margin:12px 0}
+.invite-dialog input,.invite-dialog button {width:100%;margin:4px 0;box-sizing:border-box}
+.invite-dialog button {cursor:pointer}
+.invite-dialog input {font-size:16px;background:#041a13}
+.invite-dialog .primary {background:linear-gradient(#efd59b,#b39455);color:#14261e;font-weight:bold}
+.invite-dialog small {display:block;color:#c5cebf;margin:10px 0}
+@media (max-width:700px) and (orientation:portrait) {
+    .invitation {position:fixed;top:auto;bottom:calc(114px + max(8px,env(safe-area-inset-bottom)));width:82%;font-size:14px}
+    .waiting-room .ready-button {bottom:calc(60px + max(8px,env(safe-area-inset-bottom)));min-height:46px;padding:10px}
+    .waiting-room .leave-button {bottom:max(8px,env(safe-area-inset-bottom));min-height:44px}
+    .waiting-room .status {top:92%;font-size:12px;max-width:86vw}
+    .waiting-room.table-page {height:calc(100dvh - 174px - max(8px,env(safe-area-inset-bottom)))}
+}
+.waiting-room .actions,.waiting-room .bet-control {display:none!important}
+@media (max-width:700px) and (orientation:portrait) {
+    .waiting-room .status {top:94%;padding:4px 9px}
+    .waiting-room .hero {top:84%}
+    .waiting-room .hero .hero-name {font-size:12px}
+}
