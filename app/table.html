@@ -71,7 +71,7 @@ html,body{height:100dvh;min-height:100dvh;background:#03130e}.table-page{width:1
 </style>
 <link rel="stylesheet" href="css/table-refined.css?v=2">
 <link rel="stylesheet" href="css/training.css">
-<link rel="stylesheet" href="css/table-layout.css">
+<link rel="stylesheet" href="css/table-layout.css?v=board1">
 </head>
 <body>
 <main class="table-page">
@@ -119,11 +119,11 @@ html,body{height:100dvh;min-height:100dvh;background:#03130e}.table-page{width:1
 </main>
 <script type="module">
 if(new URLSearchParams(location.search).get('onlineRoom')){
-    await import('./js/table-online.js?v=duel1');
+    await import('./js/table-online.js?v=board1');
 }else{
     document.body.classList.add('training');
     document.querySelector('.table-page').append(document.getElementById('trainingUI').content);
-    await import('./js/training.js');
+    await import('./js/training.js?v=board1');
 }
 </script>
 </body></html>

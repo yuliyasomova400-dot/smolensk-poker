@@ -207,7 +207,7 @@ async function proceed(from) {
         log.push(streetNames[street]+' · '+cardsText(board));
         render();
         say(streetNames[street],true);
-        await wait(650);
+        await wait(ready.length<2 ? 1500 : 650);
         return proceed(button);
     }
     let seat=from;

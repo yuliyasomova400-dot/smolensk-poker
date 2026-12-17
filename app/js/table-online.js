@@ -126,8 +126,11 @@ function seatEl(real){const s=displaySeat(real);return s===4?document.querySelec
 function setText(el,text){if(el.textContent!==text)el.textContent=text;}
 function cards(root,values,backs=false,small=false){
  const key=JSON.stringify([values,backs,small]);if(root.dataset.cards===key)return;
- root.dataset.cards=key;root.replaceChildren();
- for(const value of values){const el=document.createElement('div');el.className=(small?'mini-card':'card')+(backs?' back':small?' face':'')+(/[♥♦]/.test(value)?' red':'');el.textContent=backs?'◆':value;root.append(el);}
+ root.dataset.cards=key;
+ // Keep revealed board cards mounted when the next street arrives.
+ const extend=root===$('community') && Array.from(root.children).every((card,i)=>card.textContent===values[i]);
+ if(!extend)root.replaceChildren();
+ for(const value of values.slice(root.childElementCount)){const el=document.createElement('div');el.className=(small?'mini-card':'card')+(backs?' back':small?' face':'')+(/[♥♦]/.test(value)?' red':'');el.textContent=backs?'◆':value;root.append(el);}
 }
 function controls(){
  const me=state?.players.find(p=>p.id===state.me),active=state&&['preflop','flop','turn','river'].includes(state.street);
