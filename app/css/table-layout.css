@@ -26,23 +26,31 @@
 .table-page .status {overflow-wrap:anywhere}
 .table-page.showing-result :is(.community,.pot) {display:none}
 @media (max-width:700px) and (orientation:portrait) {
-    body:not(.training) .table-page:not(.waiting-room) {
+    body:not(.training) .table-page,body:not(.training) .table-page.waiting-room {
         height:calc(100dvh - 156px - max(8px,env(safe-area-inset-bottom)));
     }
     body:not(.training) .bet-control.show {bottom:calc(56px + max(8px,env(safe-area-inset-bottom)))}
-    body .table-page {margin:0;width:100vw;max-width:none;overflow:visible}
-    body .table-page .table-art {height:100dvh;transform:none;object-fit:fill;pointer-events:none}
-    body:not(.training) .table-page.waiting-room {height:calc(100dvh - 112px - max(8px,env(safe-area-inset-bottom)))}
+    body .table-page {
+        margin:0;width:100vw;max-width:none;overflow:visible;
+        /* The lower rail runs through 91% of the portrait artwork. */
+        --rail:calc(100% - 17cqw - 32px);
+        --art-top:4%;
+        --art-height:calc((var(--rail) - var(--art-top)) / .91);
+    }
+    body .table-page .table-art {top:var(--art-top);height:var(--art-height);transform:none;object-fit:fill;pointer-events:none}
     body .table-page.waiting-room .invitation {bottom:calc(54px + max(8px,env(safe-area-inset-bottom)));width:94%}
     body .table-page.waiting-room :is(.ready-button,.leave-button) {bottom:max(8px,env(safe-area-inset-bottom));width:46%;min-height:46px;font-size:12px;padding:5px}
     body .table-page.waiting-room .ready-button {left:26%}
     body .table-page.waiting-room .leave-button {left:74%}
-    body .table-page .seat-1 {top:13%}
-    body .table-page :is(.seat-2,.seat-6) {top:27%}
-    body .table-page :is(.seat-3,.seat-5) {top:65%}
-    body .table-page .seat .mini-hole {top:1cqw;left:-13%}
-    body .table-page .seat-1 .mini-hole {left:114%;top:4cqw}
-    body .table-page :is(.seat-5,.seat-6) .mini-hole {left:113%}
+    body .table-page .seat {width:21cqw}
+    body .table-page .seat-1 {top:calc(var(--art-top) + var(--art-height) * .075 + 4cqw)}
+    body .table-page :is(.seat-2,.seat-6) {top:30%}
+    body .table-page :is(.seat-3,.seat-5) {top:63%}
+    body .table-page :is(.seat-2,.seat-3) {left:87%}
+    body .table-page :is(.seat-5,.seat-6) {left:13%}
+    body .table-page .seat .mini-hole {top:1cqw;left:-21%}
+    body .table-page .seat-1 .mini-hole {left:121%;top:4cqw}
+    body .table-page :is(.seat-5,.seat-6) .mini-hole {left:121%}
     body .table-page :is(.seat-2,.seat-3) .dealer-button {left:auto;right:0}
     body .table-page .seat:is(.seat-3,.seat-5) .mini-hole {top:-9cqw;left:34%}
     body .table-page .seat.seat-3 .mini-hole {left:66%}
@@ -62,11 +70,23 @@
     body .table-page .pot {top:57%;padding:3px 4px;min-width:23cqw}
     body .table-page .pot-chip-pile {left:26%;top:57%;width:16cqw;height:5cqw}
     .table-page .pot-chip-pile .poker-chip {margin-left:-2.7cqw}
-    body .table-page:not(.waiting-room) .hero {left:50%;top:84%}
+    body .table-page .hero {
+        left:50%;top:calc(var(--rail) + 6cqw);min-width:22cqw;width:22cqw;
+        padding:1.6cqw .8cqw .9cqw;border-radius:1.8cqw;
+    }
+    body .table-page .hero-avatar {
+        position:absolute;left:50%;top:-6cqw;transform:translate(-50%,-50%);
+        width:15.5cqw;height:15.5cqw;margin:0;
+    }
+    body .table-page :is(.hero,.seat-label) {background:linear-gradient(#092b20,#031712);border-color:#b59b59}
+    body .table-page :is(.hero-name,.seat-label b) {color:#fff7e2}
+    body .table-page :is(.hero-stack,.seat-label span) {color:#ffe09a}
     body .table-page:not(.waiting-room) .hero .dealer-button {left:-12%;top:0}
-    body .table-page .hole {top:83%;left:81%}
-    body .table-page .turn-timer {left:23%;top:81%}
-    body .table-page .hero .seat-bet {left:50%;top:-24cqw}
+    body .table-page .hole {top:calc(var(--rail) + 4cqw);left:78%}
+    body.training .table-page .hole .card {width:12cqw;height:16cqw}
+    body.training #reserve {left:2vw;right:auto}
+    body .table-page .turn-timer {left:25%;top:var(--rail)}
+    body .table-page .hero .seat-bet {left:50%;top:-23cqw}
     .table-page .sound-toggle {left:25cqw}
     .table-page .settings-toggle {left:14.5cqw}
     .table-page .sound-toggle,.table-page .settings-toggle {width:9cqw;height:9cqw}
