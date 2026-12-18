@@ -1,4 +1,5 @@
 import {currentUser} from './test-db.js';
+import {animateDeal,dealOrder} from './deal.js';
 import {positions, limits, presets, bestHand, combination, settle, decide} from './training-rules.js';
 const player=currentUser()||{nickname:'Игрок',chips:10000,avatar:'images/avatars/10-river-cathedral.png'};
 const $=id=>document.getElementById(id),status=$('status'),potEl=$('pot'),stackEl=$('stack'),heroStack=$('heroStack'),heroName=$('heroName'),community=$('community'),hole=$('hole'),stage=$('stage'),newHand=$('newHand'),result=$('handResult');
@@ -173,7 +174,8 @@ async function startHand(watch=false) {
     button=seats.button;
     localStorage.setItem('smolenskDealer',button);
     shuffle();
-    for(let i=0;i<2;i++) for(const seat of seats.seats) P[seat].hole.push(draw());
+    const order=dealOrder(seats.seats,button);
+    for(let i=0;i<2;i++) for(const seat of order) P[seat].hole.push(draw());
     hero.hole.forEach(c=>hole.append(cardEl(c)));
     showOpponentCards();
     showDealer();
@@ -187,7 +189,8 @@ async function startHand(watch=false) {
     render();
     $('skip').hidden=!watch;
     say(watch?'Наблюдение':'Раздача карт',true);
-    await wait(700);
+    const duration=animateDeal(order,button,s=>s===4?hole.children:seatEl(s).querySelector('.mini-hole').children,motionSpeed);
+    await wait(Math.max(700,duration*motionSpeed));
     proceed(seats.big);
 }
 
