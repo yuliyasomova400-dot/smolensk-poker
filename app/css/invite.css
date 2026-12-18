@@ -41,3 +41,33 @@
     margin-right:.34em;vertical-align:.08em;background:#97a09c;
 }
 :is(.seat-label b,.hero-name,.member span).present::before {background:#6ceb95;box-shadow:0 0 .4em #69e78880}
+.weak-link :is(.hero-name,.seat-label b)::before {background:#ffbf48}
+.sitting-out :is(.hero-avatar,.seat-avatar) {filter:grayscale(.85) brightness(.66)}
+.hero-avatar[role=button] {cursor:pointer;touch-action:manipulation}
+.hero-avatar[role=button]:focus-visible {outline:2px solid #ffdb82}
+.seat-state {position:absolute;left:50%;transform:translateX(-50%);top:100%;width:max-content;
+    background:#061c17ed;border:1px solid #95733f;color:#ffd98b;padding:2px 6px;border-radius:8px;
+    font:600 clamp(10px,1cqw,14px) Arial;pointer-events:none}
+.hero .seat-state {top:0;left:-60%}
+.table-page .expiry-warning {color:#ffd4b5;border-color:#ee864d;background:#421911}
+.table-page.waiting-room .pot {display:none}
+.table-page .bank-time {position:absolute;z-index:39;top:77%;left:74%;padding:10px 12px;
+    border-radius:14px;color:#ffdc91;background:#07291f;border:1px solid #cca356;cursor:pointer}
+.table-page .ready-button.return-live {position:absolute;top:88%;bottom:auto;left:75%;width:max-content;padding:10px}
+body .table-page.waiting-room:not(.showing-result) .ready-button {
+    position:absolute;left:50%;top:46%;bottom:auto;transform:translate(-50%,-50%);width:24%;
+    background:linear-gradient(#ffe49e,#c19446);color:#152218;border-color:#ffe8ab;
+    font-weight:700;letter-spacing:.04em;box-shadow:0 4px 12px #0007}
+@media (max-width:700px) and (orientation:portrait){
+    body .table-page.waiting-room:not(.showing-result) .ready-button {width:52%;font-size:14px}
+    body .table-page.waiting-room:not(.showing-result) .leave-button {left:50%;width:94%}
+    .table-page .seat-state {max-width:30cqw;line-height:1.15}
+    .table-page .hero .seat-state {left:-56%;top:-8cqw;max-width:26cqw}
+    .table-page:not(.waiting-room) .hero .seat-state {top:3cqw}
+    .table-page:has(.hero.sitting-out) .turn-timer {left:75%;top:81%}
+    .table-page .bank-time {left:3%;top:86%;min-height:40px;padding:5px 12px}
+    .table-page .ready-button.return-live {position:fixed;top:auto;bottom:calc(65px + env(safe-area-inset-bottom));left:50%;min-height:46px}
+    body .table-page.waiting-room .status {top:96%;font-size:clamp(11px,3cqw,14px)}
+    .table-page .seat-1 .seat-state {top:102%}
+    .table-page .seat:not(.sitting-out) .seat-state {top:auto;bottom:94%}
+}

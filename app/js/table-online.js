@@ -1,21 +1,26 @@
 import {onlineSession,rpc,requestId} from './poker-api.js';
-import {animateDeal,canContinue} from './deal.js';
+import {animateDeal} from './deal.js';
+import {seatMenu,seatLabel,remaining,waitingText} from './seat-menu.js';
 import {connectionMessage,settlement,tableStreet} from './online-ui.js?v=entry1';
 import {inviteUrl, roomCode, duelUrl} from './invite.js?v=duel1';
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toLocaleString('ru-RU');
 const rid=new URLSearchParams(location.search).get('onlineRoom');
 let state=null,pollTimer,busy=false,loading=false,stopped=false,clockOffset=0,lastTurn='',lastSettlement='',errorText='';
 let retryRequest=null;
-let continueAt=0,dealing=false,dealTimer,lastSync=0;
+let dealing=false,dealTimer,roundTrip=0;
 let actionNotice='',noticeUntil=0,audio=null;
 document.addEventListener('pointerdown',()=>{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});},{once:true});
 function sound(frequency){if(!audio||localStorage.getItem('smolenskSound')==='off')return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.frequency.value=frequency;g.gain.setValueAtTime(.025*Number(localStorage.getItem('smolenskVolume')||.55),t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(audio.destination);o.start();o.stop(t+.13);}
 const ready=document.createElement('button');ready.className='ready-button';ready.textContent='Я ГОТОВ';ready.hidden=true;ready.disabled=true;
 const leave=document.createElement('button');leave.className='leave-button';leave.textContent='ВЫЙТИ ИЗ КОМНАТЫ';leave.hidden=true;
 document.querySelector('.table-page').append(ready,leave);
+const seatsUI=seatMenu(()=>state,seatAction);
+const timeBank=document.createElement('button');
+timeBank.className='bank-time';timeBank.hidden=true;timeBank.onclick=()=>seatAction('bank');
+leave.after(timeBank);
 const inviteStyle=document.createElement('link');
 inviteStyle.rel='stylesheet';
-inviteStyle.href='css/invite.css?v=duel1';
+inviteStyle.href='css/invite.css?v=break1';
 document.head.append(inviteStyle);
 const invite=document.createElement('button');
 invite.className='invitation';
@@ -35,7 +40,7 @@ dialog.innerHTML=`
  <small id="copyStatus" role="status"></small>
  <small id="inviteHelp"></small>
  <div id="roster"></div>
- <small>Зелёный — в сети, серый — нет связи. Вне раздачи место освобождается через 60 секунд без связи.</small>
+ <small>Зелёный — в сети, серый — нет связи. Перерыв и сохранение места без связи — до 5 минут.</small>
  <button id="rotateInvite">Заменить ссылку</button>
  <button id="closeRoom" class="danger-action">Удалить стол</button>
  <form method="dialog"><button>Закрыть</button></form>`;
@@ -58,7 +63,7 @@ function refreshDialog(){
  $('closeRoom').hidden=!host;
  $('rotateInvite').hidden=!host || !duel || players.some(p=>p.id!==me);
  const roster=$('roster');
- const key=JSON.stringify(players.map(p=>[p.id,p.name,p.connected,p.ready]));
+ const key=JSON.stringify(players.map(p=>[p.id,p.name,p.connected,p.ready,p.mode,p.pending]));
  if(roster.dataset.key===key)return;
  roster.dataset.key=key;
  roster.replaceChildren();
@@ -67,7 +72,7 @@ function refreshDialog(){
     row.className='member';
     name.className=p.connected?'present':'away';
     name.textContent=p.name+(p.id===me?' · вы':'')+(p.id===room.owner_id?' · хозяин':'')+
-        (!p.connected?' · нет связи':p.ready?' · готов':'');
+        (p.mode!=='active'?' · '+seatLabel(p,Date.now()+clockOffset):!p.connected?' · нет связи':p.ready?' · готов':'');
     row.append(name);
     if(host && p.id!==me){
         const kick=document.createElement('button');
@@ -125,7 +130,11 @@ document.querySelectorAll('.seat,.hero').forEach(el=>el.style.display='none');
 $('hole').replaceChildren();$('community').replaceChildren();$('pot').textContent='0';
 $('status').textContent='Подключаемся к столу…';
 ['fold','check','call','raise','allInBtn'].forEach(id=>$(id).disabled=true);
-function displaySeat(real){const mine=state?.players.find(p=>p.id===state.me);return ((real-(mine?.seat||4)+9)%6)+1;}
+function displaySeat(real){
+ const mine=state?.players.find(p=>p.id===state.me);
+ if(state?.players.length===2)return real===mine?.seat?4:1;
+ return ((real-(mine?.seat||4)+9)%6)+1;
+}
 function seatEl(real){const s=displaySeat(real);return s===4?document.querySelector('.hero'):document.querySelector(`.seat-${s}`);}
 function setText(el,text){if(el.textContent!==text)el.textContent=text;}
 function cards(root,values,backs=false,small=false){
@@ -153,9 +162,15 @@ function controls(){
  document.querySelectorAll('[data-bet-fraction]').forEach(b=>b.disabled=!canRaise);
  setText($('betAmount'),money(slider.value));setText($('raise'),`${state?.bet?'РЕЙЗ ДО':'СТАВКА'} ${money(slider.value)}`);
  const waiting=state&&['waiting','finished'].includes(state.street);
+ const away=me&&me.mode!=='active';
+ timeBank.hidden=!myTurn||!me.bank||state.clockMode!=='normal';
+ timeBank.textContent='+'+(me?.bank||0)+' с';
+ if(seatsUI.menu.open)seatsUI.refresh();
  document.querySelector('.table-page').classList.toggle('waiting-room',!!waiting);
- ready.hidden=!waiting;ready.disabled=busy||!me||me.chips===0||!!errorText;ready.textContent=me?.ready?'ГОТОВ ✓ · ОТМЕНИТЬ':'Я ГОТОВ';
- if(continueAt)updateContinueButton();
+ ready.hidden=!waiting&&!away;
+ ready.disabled=busy||!me||(!away&&!me.chips)||!!errorText;
+ ready.textContent=away?(me.owesBlind?'ВЕРНУТЬСЯ · ББ':'Я ВЕРНУЛСЯ'):me?.ready?'ОТОЙТИ':'Я ГОТОВ';
+ ready.classList.toggle('return-live',!!away&&!waiting);
  leave.hidden=!waiting;leave.disabled=busy;
  invite.hidden=!waiting || !roomCode(state?.room?.code);
  if(!invite.hidden) {
@@ -186,7 +201,7 @@ function draw(previous=null){
   const el=i===4?document.querySelector('.hero'):document.querySelector(`.seat-${i}`);
   const occupied=s.players.some(p=>displaySeat(p.seat)===i);
   el.style.display=occupied?'block':'none';
-  if(!occupied)el.querySelectorAll('.mini-hole,.dealer-button,.seat-bet,.win-badge').forEach(node=>node.remove());
+  if(!occupied)el.querySelectorAll('.mini-hole,.dealer-button,.seat-bet,.win-badge,.seat-state').forEach(node=>node.remove());
  }
  for(const p of s.players){
   const el=seatEl(p.seat),hero=displaySeat(p.seat)===4;
@@ -196,6 +211,12 @@ function draw(previous=null){
   nameLabel.classList.toggle('present',!!p.connected);
   nameLabel.classList.toggle('away',!p.connected);
   setText(hero?$('heroStack'):el.querySelector('.seat-label span'),money(p.chips));
+  let tag=el.querySelector('.seat-state');
+  if(!tag){tag=document.createElement('div');tag.className='seat-state';el.append(tag);}
+  tag.textContent=seatLabel(p,Date.now()+clockOffset);
+  tag.hidden=!tag.textContent;
+  el.classList.toggle('sitting-out',p.mode!=='active');
+  el.classList.toggle('weak-link',!!(p.connected&&(p.lagging||(hero&&roundTrip>1500))));
   const img=el.querySelector('img'),src=/^images\/avatars\/[\w-]+\.png$/.test(p.avatar)?p.avatar:'images/avatars/10-river-cathedral.png';
   if(img.getAttribute('src')!==src)img.src=src;
   el.classList.toggle('active',active&&s.acting===p.seat);el.classList.toggle('folded',active&&p.folded);
@@ -223,19 +244,13 @@ function draw(previous=null){
  if(active&&previous&&s.board.length>previous.board.length)sound(350);
  chipNodes($('potChipPile'),active?Math.max(0,s.pot-s.players.reduce((n,p)=>n+p.bet,0)):0,true);
  const actor=s.players.find(p=>p.seat===s.acting);
- let text=active?(s.street==='showdown'?'Вскрытие — определяем победителя…':actor?`${actor.id===s.me?'Ваш ход':`Ходит ${actor.name}`} · 10 секунд`:'Открываем следующую улицу…'):
- `${s.players.filter(p=>p.ready).length}/${s.players.filter(p=>p.chips>0).length} готовы · ${me?.chips===0?'Стек закончился — выберите новый стол':'Нажмите «Я готов»'}`;
- if(!active) {
-  const away=s.players.filter(p=>p.chips>0 && p.connected===false);
-  if(s.players.length<2) text=s.room.is_private?'Закрытый стол · ждём второго игрока':'Ждём второго игрока';
-  else if(away.length) text='Не в сети · '+away.map(p=>p.name).join(', ');
-  else if(me?.ready) text='Вы готовы · ждём остальных';
+ let text=waitingText(s,Date.now()+clockOffset);
+ if(active&&me?.mode==='active'){
+  text=s.street==='showdown'?'Вскрытие — определяем победителя…':actor?
+   (actor.id===s.me?'Ваш ход':'Ходит '+actor.name):'Открываем следующую улицу…';
+  if(actor&&s.clockMode==='reconnect')text=actor.connected?'Связь восстановлена · '+text:'Ждём подключения · '+actor.name;
+  if(actor&&s.clockMode==='bank')text+=' · запас времени';
  }
- const funded=s.players.filter(p=>p.chips>0).length;
- if(s.street!=='finished'||me?.ready||!me?.chips||funded<2)continueAt=0;
- else if(previous?.street!=='finished' && me.inHand)continueAt=Date.now()+5000;
- if(!active&&me?.chips&&funded<2&&s.players.length>=2)text='У соперника закончились фишки';
- if(continueAt&&canContinue(s))text='Следующая раздача автоматически';
  if(dealing)text='Раздача карт…';
  setText($('status'),errorText||(Date.now()<noticeUntil?actionNotice:text));$('status').classList.add('show');
  if(s.street==='finished'){
@@ -266,13 +281,17 @@ function animatePayout(seat,amount){
  animation.finished.then(()=>{chip.remove();const badge=document.createElement('div');badge.className='win-badge';badge.textContent=amount;target.append(badge);setTimeout(()=>badge.remove(),2400);});
 }
 async function poll(){
- if(stopped||loading)return;loading=true;clearTimeout(pollTimer);
+ if(stopped||loading||document.hidden)return;loading=true;clearTimeout(pollTimer);
  try{
+  const started=performance.now();
   const next=await rpc('poker_snapshot',{p_room:rid});
+  roundTrip=performance.now()-started;
+  if(next.left){stopped=true;location.replace('rooms-online.html?notice=left');return;}
   clockOffset=Date.parse(next.serverNow)-Date.now();
   const previous=state;
-  state={...next,street:tableStreet(previous,next)};
-  lastSync=Date.now();
+  const settled=next.street==='finished'&&next.resumeAt&&remaining(next.resumeAt,Date.now()+clockOffset)===0;
+  state={...next,street:settled?'waiting':tableStreet(previous,next)};
+
   errorText='';
   draw(previous);
   document.documentElement.classList.remove('joining-table');
@@ -296,29 +315,36 @@ async function act(action,amount=0){
  catch(e){actionNotice=connectionMessage(e);noticeUntil=Date.now()+5000;retryRequest=/fetch|network|timeout/i.test(e.message)?pending:null;}
  finally{busy=false;await poll();}
 }
-function updateContinueButton(){
- const seconds=Math.max(0,Math.ceil((continueAt-Date.now())/1000));
- setText(ready,seconds?'ПАУЗА · '+seconds+' с':'ПАУЗА');
+async function seatAction(op){
+ if(!state||busy||stopped)return;
+ busy=true;controls();
+ try{
+  await rpc('poker_seat',{p_room:rid,p_op:op,p_version:state.version});
+  if(op==='leave'&&!(state.room.status==='playing'&&state.players.some(p=>p.id===state.me&&p.inHand))){
+   stopped=true;location.replace('rooms-online.html');return;
+  }
+  noticeUntil=0;
+ }catch(e){actionNotice=connectionMessage(e);noticeUntil=Date.now()+4000;}
+ finally{busy=false;await poll();}
 }
 async function setReady(value){
  if(busy||stopped)return;
- busy=true;continueAt=0;controls();
+ busy=true;controls();
  try{await rpc('poker_ready',{p_room:rid,p_ready:value});}
  catch(e){actionNotice=connectionMessage(e);noticeUntil=Date.now()+4000;}
  finally{busy=false;await poll();}
 }
 ready.onclick=()=>{
- if(continueAt){continueAt=0;draw(state);return;}
- setReady(!state.players.find(p=>p.id===state.me)?.ready);
+ const me=state.players.find(p=>p.id===state.me);
+ if(me.mode!=='active')seatAction('return');
+ else if(me.ready)seatAction('away');
+ else setReady(true);
 };
-const nextHandClock=setInterval(()=>{
- if(!continueAt||stopped)return;
- updateContinueButton();
- if(Date.now()>=continueAt&&!document.hidden&&!dialog.open&&!errorText&&!busy&&!loading
-    &&Date.now()-lastSync<2500&&canContinue(state))setReady(true);
-},250);
-leave.onclick=async()=>{if(busy)return;busy=true;controls();try{await rpc('poker_leave',{p_room:rid});location.href='rooms-online.html';}catch(e){errorText=connectionMessage(e);busy=false;draw();}};
-$('backBtn').onclick=()=>location.href='rooms-online.html';
+leave.onclick=seatsUI.leave;
+$('backBtn').onclick=()=>{
+ if(!state){location.href='rooms-online.html';return;}
+ seatsUI.refresh();seatsUI.menu.showModal();
+};
 $('fold').onclick=()=>act('fold');$('check').onclick=()=>act('check');$('call').onclick=()=>act('call');$('raise').onclick=()=>act('raise',Number($('betSlider').value));$('allInBtn').onclick=()=>act('all_in');
 $('betSlider').oninput=()=>controls();
 document.querySelectorAll('[data-bet-fraction]').forEach(b=>b.onclick=()=>{const slider=$('betSlider'),me=state.players.find(p=>p.id===state.me),due=Math.max(0,state.bet-me.bet);slider.value=String(Math.max(Number(slider.min),Math.min(Number(slider.max),Math.ceil((state.bet+(state.pot+due)*Number(b.dataset.betFraction))/50)*50)));controls();});
@@ -326,8 +352,17 @@ $('settingsToggle').onclick=()=>$('gameSettings').classList.toggle('show');
 $('volumeSlider').oninput=e=>localStorage.setItem('smolenskVolume',Number(e.target.value)/100);
 $('speedSlider').oninput=e=>localStorage.setItem('smolenskMotionSpeed',Number(e.target.value)/100);
 $('soundToggle').onclick=()=>{const off=localStorage.getItem('smolenskSound')!=='off';localStorage.setItem('smolenskSound',off?'off':'on');$('soundToggle').textContent=off?'🔇':'🔊';};
-const clock=setInterval(()=>{const timer=$('turnTimer');if(!state?.acting||!state.deadline||!['preflop','flop','turn','river'].includes(state.street)){timer.style.display='none';return;}const left=Math.max(0,Math.ceil((Date.parse(state.deadline)-Date.now()-clockOffset)/1000));timer.style.display='grid';setText(timer,String(left));timer.classList.toggle('danger',left<=3);},200);
+const clock=setInterval(()=>{
+ if(state&&!errorText&&Date.now()>=noticeUntil&&!dealing){
+  const me=state.players.find(p=>p.id===state.me);
+  if(me&&(me.mode!=='active'||['waiting','finished'].includes(state.street))){
+   const now=Date.now()+clockOffset;
+   setText($('status'),waitingText(state,now));
+   $('status').classList.toggle('expiry-warning',!!me.awayUntil&&remaining(me.awayUntil,now)<=30);
+  }else $('status').classList.remove('expiry-warning');
+ }
+ const timer=$('turnTimer');if(!state?.acting||!state.deadline||!['preflop','flop','turn','river'].includes(state.street)){timer.style.display='none';return;}const left=Math.max(0,Math.ceil((Date.parse(state.deadline)-Date.now()-clockOffset)/1000));timer.style.display='grid';setText(timer,String(left));timer.classList.toggle('danger',left<=3);},200);
 window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
 window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
-window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(pollTimer);clearTimeout(dealTimer);clearInterval(clock);clearInterval(nextHandClock);});
+window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(pollTimer);clearTimeout(dealTimer);clearInterval(clock);});
 try{if(!await onlineSession())location.replace('login.html');else await poll();}catch(e){setText($('status'),connectionMessage(e));}

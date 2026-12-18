@@ -26,10 +26,3 @@ export function animateDeal(seats,button,cardsAt,speed=1) {
     }
     return (order.length*2-1)*step+duration;
 }
-
-export function canContinue(state){
-    if(state?.street!=='finished')return false;
-    const seated=state.players.filter(p=>p.chips>0);
-    return seated.length>=2 && seated.some(p=>p.id===state.me && p.inHand && !p.ready)
-        && seated.every(p=>p.connected);
-}

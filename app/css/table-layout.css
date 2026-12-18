@@ -54,7 +54,6 @@
     body .table-page :is(.seat-3,.seat-5) .seat-bet {top:4cqw;width:10.5cqw}
     body .table-page .seat-3 .seat-bet {left:-20%}
     body .table-page .seat-5 .seat-bet {left:120%}
-    body .table-page .hero .seat-bet {left:83%;top:-23cqw}
     .training .table-page .seat-3[data-move]::after {left:70%;max-width:19cqw;overflow:hidden;text-overflow:ellipsis}
     body .table-page .seat-bet {font-size:clamp(10px,2.9cqw,14px)}
     .table-page .chip-stack {height:5cqw}
@@ -63,10 +62,11 @@
     body .table-page .pot {top:57%;padding:3px 4px;min-width:23cqw}
     body .table-page .pot-chip-pile {left:26%;top:57%;width:16cqw;height:5cqw}
     .table-page .pot-chip-pile .poker-chip {margin-left:-2.7cqw}
-    body .table-page:not(.waiting-room) .hero {left:39%;top:84%}
+    body .table-page:not(.waiting-room) .hero {left:50%;top:84%}
     body .table-page:not(.waiting-room) .hero .dealer-button {left:-12%;top:0}
-    body .table-page .hole {top:81%;left:69%}
-    body .table-page .turn-timer {left:90%;top:84%}
+    body .table-page .hole {top:83%;left:81%}
+    body .table-page .turn-timer {left:23%;top:81%}
+    body .table-page .hero .seat-bet {left:50%;top:-24cqw}
     .table-page .sound-toggle {left:25cqw}
     .table-page .settings-toggle {left:14.5cqw}
     .table-page .sound-toggle,.table-page .settings-toggle {width:9cqw;height:9cqw}
