@@ -1,6 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {settlement,connectionMessage} from '../app/js/online-ui.js';
+import {settlement,connectionMessage,tableStreet} from '../app/js/online-ui.js';
+
+const snapshot=(street,hand=7,inHand=true)=>({
+    street,room:{hand_number:hand},me:'me',players:[{id:'me',inHand}]
+});
+
+test('Joining or reloading a settled table stays in waiting on every poll',()=>{
+    for (const inHand of [false,true]) {
+        const next=snapshot('finished',7,inHand);
+        let previous=null;
+        for(let i=0;i<5;i++){
+            previous={...next,street:tableStreet(previous,next)};
+            assert.equal(previous.street,'waiting');
+        }
+    }
+});
+
+test('Live hands resume and only participants see their own hand settle',()=>{
+    for(const street of ['preflop','flop','turn','river','showdown']){
+        assert.equal(tableStreet(null,snapshot(street)),street);
+        assert.equal(tableStreet(snapshot(street),snapshot('finished')),'finished');
+    }
+    assert.equal(tableStreet(snapshot('finished'),snapshot('finished')),'finished');
+    assert.equal(tableStreet(snapshot('turn'),snapshot('finished',8)),'waiting');
+    assert.equal(tableStreet(snapshot('river',7,false),snapshot('finished')),'waiting');
+    assert.equal(tableStreet(snapshot('finished'),snapshot('preflop',8)),'preflop');
+});
 
 test('Three-way all-in separates the uncalled portion from the award and net gain',()=>{
     const paid=[22050,6500,1450].map(amount=>({seat:1,amount}));

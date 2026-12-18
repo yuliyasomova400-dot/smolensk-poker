@@ -1,5 +1,5 @@
 import {onlineSession,rpc,requestId} from './poker-api.js';
-import {connectionMessage,settlement} from './online-ui.js';
+import {connectionMessage,settlement,tableStreet} from './online-ui.js?v=entry1';
 import {inviteUrl, roomCode, duelUrl} from './invite.js?v=duel1';
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toLocaleString('ru-RU');
 const rid=new URLSearchParams(location.search).get('onlineRoom');
@@ -121,6 +121,7 @@ $('sendInvite').onclick=async()=>{
 $('newHand').style.display='none';
 document.querySelectorAll('.seat,.hero').forEach(el=>el.style.display='none');
 $('hole').replaceChildren();$('community').replaceChildren();$('pot').textContent='0';
+$('status').textContent='Подключаемся к столу…';
 ['fold','check','call','raise','allInBtn'].forEach(id=>$(id).disabled=true);
 function displaySeat(real){const mine=state?.players.find(p=>p.id===state.me);return ((real-(mine?.seat||4)+9)%6)+1;}
 function seatEl(real){const s=displaySeat(real);return s===4?document.querySelector('.hero'):document.querySelector(`.seat-${s}`);}
@@ -192,7 +193,7 @@ function draw(previous=null){
   el.classList.toggle('active',active&&s.acting===p.seat);el.classList.toggle('folded',active&&p.folded);
   let box=el.querySelector('.mini-hole');
   if(!hero){if(!box){box=document.createElement('div');box.className='mini-hole online-backs';el.append(box);}cards(box,p.inHand&&active?(p.cards.length?p.cards:['?','?']):[],!p.cards.length,true);}
-  let dealer=el.querySelector('.dealer-button');if(p.seat===s.button){if(!dealer){dealer=document.createElement('div');dealer.className='dealer-button';dealer.textContent='D';el.append(dealer);}}else dealer?.remove();
+  let dealer=el.querySelector('.dealer-button');if(active&&p.seat===s.button){if(!dealer){dealer=document.createElement('div');dealer.className='dealer-button';dealer.textContent='D';el.append(dealer);}}else dealer?.remove();
   let bet=el.querySelector('.seat-bet');if(!bet){bet=document.createElement('div');bet.className='seat-bet';el.append(bet);}
   const amount=active?p.bet:0;
   if(bet.dataset.bet!==String(amount)){bet.dataset.bet=String(amount);bet.replaceChildren();if(amount){const stack=document.createElement('div');stack.className='chip-stack';chipNodes(stack,amount);const text=document.createElement('span');text.textContent=money(amount);bet.append(stack,text);}}
@@ -200,7 +201,7 @@ function draw(previous=null){
  }
  cards($('hole'),active?me?.cards||[]:[]);$('hole').classList.toggle('folded',!!me?.folded);
  cards($('community'),active?s.board:[]);
- if(previous&&s.board.length>previous.board.length)sound(350);
+ if(active&&previous&&s.board.length>previous.board.length)sound(350);
  chipNodes($('potChipPile'),active?Math.max(0,s.pot-s.players.reduce((n,p)=>n+p.bet,0)):0,true);
  const actor=s.players.find(p=>p.seat===s.acting);
  let text=active?(s.street==='showdown'?'Вскрытие — определяем победителя…':actor?`${actor.id===s.me?'Ваш ход':`Ходит ${actor.name}`} · 10 секунд`:'Открываем следующую улицу…'):
@@ -215,7 +216,6 @@ function draw(previous=null){
  if(s.street==='finished'){
   const key=`${s.room.hand_number}:${s.version}`;
   if(lastSettlement!==key){
-   const reconnect=lastSettlement===''&&!document.querySelector('.table-page').dataset.liveHand;
    lastSettlement=key;$('handResult').replaceChildren();
    const title=document.createElement('div');title.textContent='ИТОГ РАЗДАЧИ';$('handResult').append(title);
    for(const {seat,award,refund,net} of settlement(s.payouts,s.contributions)){
@@ -227,11 +227,11 @@ function draw(previous=null){
     row.append(name,detail);
     if(score&&award){const hand=document.createElement('div');hand.className='winning-cards';for(const c of score.cards){const card=document.createElement('span');card.className='winning-card'+(/[♥♦]/.test(c)?' red':'');card.textContent=c;hand.append(card);}const combo=document.createElement('small');combo.textContent=score.combination;row.append(hand,combo);}
     $('handResult').append(row);
-    if(!reconnect&&winner&&award){animatePayout(seat,net===null?'Выплата '+money(award):signed(net));sound(660);}
+    if(winner&&award){animatePayout(seat,net===null?'Выплата '+money(award):signed(net));sound(660);}
    }
   }
   $('handResult').classList.add('show');
- }else{$('handResult').classList.remove('show');if(active)document.querySelector('.table-page').dataset.liveHand='1';}
+ }else{$('handResult').classList.remove('show');}
  controls();
 }
 function animatePayout(seat,amount){
@@ -242,7 +242,15 @@ function animatePayout(seat,amount){
 }
 async function poll(){
  if(stopped||loading)return;loading=true;clearTimeout(pollTimer);
- try{const next=await rpc('poker_snapshot',{p_room:rid});clockOffset=Date.parse(next.serverNow)-Date.now();const previous=state;state=next;errorText='';draw(previous);}
+ try{
+  const next=await rpc('poker_snapshot',{p_room:rid});
+  clockOffset=Date.parse(next.serverNow)-Date.now();
+  const previous=state;
+  state={...next,street:tableStreet(previous,next)};
+  errorText='';
+  draw(previous);
+  document.documentElement.classList.remove('joining-table');
+ }
  catch(e){
   if(/Место освобождено|Вы не за столом/.test(e.message)){
    stopped=true;

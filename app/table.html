@@ -72,6 +72,13 @@ html,body{height:100dvh;min-height:100dvh;background:#03130e}.table-page{width:1
 <link rel="stylesheet" href="css/table-refined.css?v=2">
 <link rel="stylesheet" href="css/training.css">
 <link rel="stylesheet" href="css/table-layout.css?v=fix2">
+<style>
+.joining-table .table-page > :not(.table-art,.topbar,.status),
+.joining-table .table-info {display:none!important}
+</style>
+<script>
+if(new URLSearchParams(location.search).get('onlineRoom')) document.documentElement.classList.add('joining-table');
+</script>
 </head>
 <body>
 <main class="table-page">
@@ -93,7 +100,7 @@ html,body{height:100dvh;min-height:100dvh;background:#03130e}.table-page{width:1
 <button class="new-hand" id="newHand">НОВАЯ РАЗДАЧА</button>
 <div class="bet-control" id="betControl"><label>Ставка: <b id="betAmount">200</b></label><input id="betSlider" aria-label="Размер ставки" type="range" min="50" max="10000" step="50" value="200"><button class="allin-btn" id="allInBtn">ALL-IN</button><div class="quick-bets"><button data-bet-fraction="0.5">½ БАНКА</button><button data-bet-fraction="1">БАНК</button></div></div>
 <div class="actions"><button class="action fold" id="fold">ФОЛД</button><button class="action" id="check">ЧЕК</button><button class="action call" id="call">КОЛЛ 100</button><button class="action raise" id="raise">РЕЙЗ 200</button></div>
-<div class="status show" id="status">Ваша очередь — выберите действие</div>
+<div class="status show" id="status">Загрузка стола…</div>
 <div class="turn-timer" id="turnTimer" aria-label="Осталось секунд на ход">10</div>
 <div class="hand-result" id="handResult"></div>
 <div class="chip-flight-layer" id="chipFlightLayer" aria-hidden="true"></div>
@@ -119,7 +126,7 @@ html,body{height:100dvh;min-height:100dvh;background:#03130e}.table-page{width:1
 </main>
 <script type="module">
 if(new URLSearchParams(location.search).get('onlineRoom')){
-    await import('./js/table-online.js?v=fix2');
+    await import('./js/table-online.js?v=entry1');
 }else{
     document.body.classList.add('training');
     document.querySelector('.table-page').append(document.getElementById('trainingUI').content);
